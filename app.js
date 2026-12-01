@@ -258,6 +258,7 @@
       pwChanged: '비밀번호가 변경됐습니다.',
       confirmDelEmp: '이 직원을 삭제할까요? 근무 기록도 함께 삭제됩니다.',
       confirmDelShift: '이 근무 기록을 삭제할까요?',
+      dupShift: '이 날짜에 이미 시간이 겹치는 기록이 있어요. 그래도 저장할까요?',
       needInfo: '추가 정보가 필요합니다.',
       none: '없음',
       noShifts: '근무 기록이 없습니다.',
@@ -639,6 +640,7 @@
       pwChanged: 'Password changed.',
       confirmDelEmp: 'Delete this employee? Their shift records will also be deleted.',
       confirmDelShift: 'Delete this shift record?',
+      dupShift: 'You already have a shift that overlaps this time on this date. Save anyway?',
       needInfo: 'More info needed.',
       none: 'None',
       noShifts: 'No shift records.',
@@ -2297,7 +2299,18 @@
     return { counted: counted, expected: expected, diff: diff, opening: opening, purchases: purchases, withdrawals: coWithdrawCents };
   }
 
+  /* 저장 중 버튼 잠금: 느린 인터넷에서 저장을 두 번 눌러 같은 근무가 두 번 들어가던 문제 (v51, 2026-12-01) */
+  var savingShift = false;
   async function saveShift() {
+    if (savingShift) return;
+    savingShift = true;
+    var btn = $('shiftSave');
+    btn.disabled = true;
+    try { await saveShiftInner(); }
+    finally { savingShift = false; btn.disabled = false; }
+  }
+
+  async function saveShiftInner() {
     var date = $('shiftDate').value, ci = $('shiftIn').value, co = $('shiftOut').value;
     var msg = setMsg('shiftMsg');
     if (!date || !ci || !co) { msg.textContent = t('needAll'); return; }
@@ -2339,6 +2352,15 @@
       toast(t('toastSaved'));
       renderHistory();
       return;
+    }
+    /* 같은 날 시간이 겹치는 기록이 이미 있으면 한 번 더 확인 (낮/저녁 나눠 적는 경우는 안 겹치므로 그대로 저장) */
+    var dup = await supabase.from('shifts').select('clock_in, clock_out')
+      .eq('employee_id', currentShiftEmp.id).eq('work_date', date);
+    if (!dup.error && dup.data) {
+      var hit = dup.data.find(function (x) {
+        return new Date(x.clock_in).getTime() < outMs && new Date(x.clock_out).getTime() > inMs;
+      });
+      if (hit && !confirm(t('dupShift') + '\n' + fmtTime(hit.clock_in) + ' ~ ' + fmtTime(hit.clock_out))) return;
     }
     var res = await supabase.from('shifts').insert({
       employee_id: currentShiftEmp.id,
