@@ -363,6 +363,7 @@
       resDelete: '삭제',
       resDelConfirm: '이 예약을 삭제할까요?',
       resNeedFields: '이름·날짜·시간·인원을 확인하세요',
+      resDupConfirm: '같은 이름·날짜·시간 예약이 이미 있어요. 그래도 하나 더 추가할까요?',
       resToday: '오늘',
       resTodayTitle: '오늘 예약',
       resNoToday: '오늘 예약이 없습니다',
@@ -743,6 +744,7 @@
       resDelete: 'Delete',
       resDelConfirm: 'Delete this reservation?',
       resNeedFields: 'Please check name, date, time and party size.',
+      resDupConfirm: 'A reservation with the same name, date and time already exists. Add another one anyway?',
       resToday: 'Today',
       resTodayTitle: "Today's reservations",
       resNoToday: 'No reservations today.',
@@ -3829,7 +3831,18 @@
     window.print();
   }
 
+  /* 저장 중 버튼 잠금: 느린 인터넷에서 여러 번 눌러 같은 예약이 여러 개 생기던 문제 (2026-12-01) */
+  var savingRes = false;
   async function saveReservation() {
+    if (savingRes) return;
+    savingRes = true;
+    var btn = $('resSave');
+    btn.disabled = true;
+    try { await saveReservationInner(); }
+    finally { savingRes = false; btn.disabled = false; }
+  }
+
+  async function saveReservationInner() {
     var name = $('resName').value.trim();
     var date = $('resDate').value;
     var time = $('resTime').value;
@@ -3850,6 +3863,10 @@
       payload.updated_at = new Date().toISOString();
       res = await supabase.from('reservations').update(payload).eq('id', editingResId);
     } else {
+      /* 같은 이름·날짜·시간 예약이 이미 있으면 한 번 더 확인 */
+      var dup = await supabase.from('reservations').select('id')
+        .eq('res_date', date).eq('res_time', time).ilike('guest_name', name).limit(1);
+      if (!dup.error && dup.data && dup.data.length && !confirm(t('resDupConfirm'))) return;
       payload.source = 'manual';
       res = await supabase.from('reservations').insert(payload);
     }
