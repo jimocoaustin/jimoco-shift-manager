@@ -94,7 +94,7 @@ body {
 .hist-nav-btn:disabled { opacity: .3; }
 .hist-period { font-weight: 700; font-size: 16px; }
 .hist-row {
-  display: flex; justify-content: space-between; gap: 10px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px;
   padding: 9px 2px; border-bottom: 1px solid var(--line);
   font-size: 15px;
 }

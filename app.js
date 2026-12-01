@@ -1839,7 +1839,8 @@
         '<span>' + fmtTime(r.clock_in) + ' ~ ' + fmtTime(r.clock_out) + '</span>' +
         '<span class="hist-h">' + h.toFixed(1) + 'h</span>' + typeTag + tag +
         '<span class="hist-wage">' + esc(t('calDailyPay')) + ' $' + dollars(wageC) + '</span>' +
-        '<button class="btn btn-chip" data-edit-shift="' + r.id + '">' + esc(t('edit')) + '</button></div>';
+        '<button class="btn btn-chip" data-edit-shift="' + r.id + '">' + esc(t('edit')) + '</button>' +
+        '<button class="btn btn-chip btn-danger" data-del-shift="' + r.id + '">' + esc(t('del')) + '</button></div>';
     }).join('');
     $('histList').querySelectorAll('[data-edit-shift]').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -1847,9 +1848,27 @@
         if (r) openShiftEditForm(r);
       });
     });
+    $('histList').querySelectorAll('[data-del-shift]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var r = rows.find(function (x) { return x.id === b.getAttribute('data-del-shift'); });
+        if (r) deleteOwnShift(r);
+      });
+    });
     $('histTotal').textContent = t('histTotal') + ': ' + totalH.toFixed(1) + 'h · ' + rows.length + t('histDays') +
       (totalBoost > 0 ? ' · ' + t('boostMark') + ' $' + dollars(totalBoost) : '') +
       ' · ' + t('histWageTotal') + ' $' + dollars(totalWage);
+  }
+
+  /* 직원 본인 기록 삭제 (중복 입력 정리용, v51) — PIN은 기록 열 때 이미 확인됨 */
+  async function deleteOwnShift(r) {
+    if (!histEmp) return;
+    var d = new Date(r.work_date + 'T12:00:00');
+    var label = (d.getMonth() + 1) + '/' + d.getDate() + '  ' + fmtTime(r.clock_in) + ' ~ ' + fmtTime(r.clock_out);
+    if (!confirm(t('confirmDelShift') + '\n' + label)) return;
+    var ok = await rpcSafe('emp_delete_shift', { p_emp: histEmp.id, p_pin: verifiedPin || '', p_id: r.id });
+    if (!ok) { toast(t('delFail').replace(/:\s*$/, '')); return; }
+    toast(t('toastDeleted'));
+    renderHistory();
   }
 
   /* ---------- 오너 전용 달력: 날짜별 근무시간·팁 ---------- */
