@@ -281,6 +281,13 @@ table.pay tr.tip-section td { font-weight: 700; background: #e8f0fe; color: #1a5
   box-shadow: var(--shadow); font-size: 15px;
 }
 .shift-row .grow { flex: 1; }
+.shift-day { margin: 18px 0 6px; }
+.shift-day-head {
+  display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap;
+  font-size: 15px; font-weight: 700; padding: 6px 4px; border-bottom: 2px solid #333; color: #333;
+}
+.shift-day-head .grow { flex: 1; font-size: 17px; }
+.shift-day .shift-row { margin: 6px 0; }
 
 .pin-card { max-width: 420px; }
 .pin-card h3 { margin-top: 0; }

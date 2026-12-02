@@ -3278,13 +3278,32 @@
     $('wageTable').innerHTML = wh;
     renderTipTable(c);
 
-    $('shiftList').innerHTML = payrollCache.shifts.map(function (s) {
-      var emp = s.employees || {};
-      return '<div class="shift-row"><span class="grow"><strong>' + esc(emp.name || '?') + '</strong> ' +
-        esc(s.work_date) + ' ' + fmtTime(s.clock_in) + '–' + fmtTime(s.clock_out) +
-        (s.shift_type ? ' · ' + esc(shiftTypeLabel(s.shift_type)) : '') +
-        (s.tips_cents ? ' · ' + esc(t('tipsWord')) + ' $' + dollars(s.tips_cents) : '') + '</span>' +
-        '<button class="btn btn-chip" data-shift="' + s.id + '">' + esc(t('edit')) + '</button></div>';
+    /* 날짜별로 묶어서 보여줌: 같은 날 일한 직원을 한눈에 (v52, 2026-12-02 사장 요청) */
+    var byDate = {};
+    payrollCache.shifts.forEach(function (s) { (byDate[s.work_date] = byDate[s.work_date] || []).push(s); });
+    var wdKo = ['일', '월', '화', '수', '목', '금', '토'], wdEn = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    $('shiftList').innerHTML = Object.keys(byDate).sort().map(function (d) {
+      var list = byDate[d].slice().sort(function (a, b) {
+        var ka = (a.employees || {}).role === 'kitchen' ? 0 : 1, kb = (b.employees || {}).role === 'kitchen' ? 0 : 1;
+        return ka - kb || String(a.clock_in).localeCompare(String(b.clock_in));
+      });
+      var nK = list.filter(function (s) { return (s.employees || {}).role === 'kitchen'; }).length;
+      var hrs = list.reduce(function (sum, s) {
+        return sum + (s.clock_out ? (new Date(s.clock_out) - new Date(s.clock_in)) / 3600000 : 0);
+      }, 0);
+      var wd = new Date(d + 'T12:00:00Z').getUTCDay();
+      var head = '<div class="shift-day-head"><span class="grow">' + esc(d.slice(5).replace('-', '/')) + ' (' +
+        (lang === 'ko' ? wdKo[wd] : wdEn[wd]) + ')</span><span>' +
+        (lang === 'ko' ? '주방 ' + nK + ' · 홀 ' + (list.length - nK) : 'Kitchen ' + nK + ' · Server ' + (list.length - nK)) +
+        ' · ' + hrs.toFixed(2) + 'h</span></div>';
+      return '<div class="shift-day">' + head + list.map(function (s) {
+        var emp = s.employees || {};
+        return '<div class="shift-row"><span class="grow"><strong>' + esc(emp.name || '?') + '</strong> ' +
+          fmtTime(s.clock_in) + '–' + fmtTime(s.clock_out) +
+          (s.shift_type ? ' · ' + esc(shiftTypeLabel(s.shift_type)) : '') +
+          (s.tips_cents ? ' · ' + esc(t('tipsWord')) + ' $' + dollars(s.tips_cents) : '') + '</span>' +
+          '<button class="btn btn-chip" data-shift="' + s.id + '">' + esc(t('edit')) + '</button></div>';
+      }).join('') + '</div>';
     }).join('') || '<p class="view-desc">' + esc(t('noShifts')) + '</p>';
     document.querySelectorAll('[data-shift]').forEach(function (b) {
       b.addEventListener('click', function () { openEditShift(b.dataset.shift); });
