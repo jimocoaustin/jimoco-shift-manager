@@ -3766,7 +3766,13 @@
       resViewMonth = new Date(n.getFullYear(), n.getMonth(), 1);
     }
   }
+  /* v53 (2026-12-08, Jay): 예약은 book.tripleup.ca 지모코 사장님 앱으로 분리. 예약 버튼은 그 앱을 연다.
+     예전 예약 기록은 Supabase reservations 표에 그대로 보관 (아래 예약 모달 코드는 쓰지 않음) */
+  var BOOKING_OWNER_APP = 'https://book.tripleup.ca/jimoco/owner/';
   function openResModal() {
+    window.open(BOOKING_OWNER_APP, '_blank', 'noopener');
+  }
+  function openResModalOld() {
     ensureResMonth();
     $('resModal').classList.remove('hidden');
     resetResForm();
