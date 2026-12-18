@@ -233,7 +233,8 @@
   calSemiEmp: '직원별 팁 합계',
   calWageTotal: '임금 합계',
   calDailyPay: '일당',
-  calNone: '이 날 기록이 없습니다.',
+  calNone: '이 날 기록이 없습니다.', calEmpPick: '직원별 팁 보기', calEmpAll: '전체 직원', calEmpNone: '이 달에 받은 팁이 없습니다.', calEmpDays: '일',
+      calEmpKitchenNote: '주방 팁은 그날 근무시간으로 나눈 금액입니다. 팁 체크는 급여 기간 전체 시간으로 나누기 때문에 금액이 다를 수 있습니다.',
   histTotal: '총 근무시간',
   histDays: '일 근무',
   histWageTotal: '임금 합계',
@@ -615,7 +616,8 @@
   calSemiEmp: 'Tips by employee',
   calWageTotal: 'Total wages',
   calDailyPay: 'Pay',
-  calNone: 'No records for this day.',
+  calNone: 'No records for this day.', calEmpPick: 'Tips by employee', calEmpAll: 'Everyone', calEmpNone: 'No tips this month.', calEmpDays: ' days',
+      calEmpKitchenNote: 'Kitchen tips here are split by each day\u2019s hours. The tip cheque splits the whole pay period by total hours, so the two can differ.',
   histTotal: 'Total hours',
   histDays: 'days worked',
   histWageTotal: 'Total pay',
@@ -1213,6 +1215,7 @@
     $('histNext').addEventListener('click', function () { histPeriod = shiftSemiPeriod(histPeriod, 1); renderHistory(); });
     $('calPrev').addEventListener('click', function () { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1); calSelected = null; $('calDetail').innerHTML = ''; loadCalendar(); });
     $('calNext').addEventListener('click', function () { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1); calSelected = null; $('calDetail').innerHTML = ''; loadCalendar(); });
+    $('calEmp').addEventListener('change', function () { calEmpId = this.value; renderCalendar(); });
     $('calGrid').addEventListener('click', function (e) {
       var cell = e.target.closest('[data-cal-day]');
       if (!cell) return;
@@ -1970,7 +1973,65 @@
     return { hours: hours, tips: dt.server, kitchenTips: dt.pool };
   }
 
+  /* 달력에서 고른 직원 ('' = 전체). 고르면 날짜 칸과 아래 목록이 그 직원의 팁만 보여준다 (v54, Jay 2026-12-18) */
+  var calEmpId = '';
+  /* 그날 한 직원이 받은 팁: 서버 몫(70%) 또는 주방 풀 배분 — 아래 직원별 합계(aggEmp)와 같은 계산 */
+  function calEmpDayTip(eid, ds) {
+    var dt = calDayTipsOnce(ds);
+    return (calData.roles[eid] === 'server' ? (dt.byEmp[eid] || 0) : 0) + (dt.shares[eid] || 0);
+  }
+  function calEmpDayHours(eid, ds) {
+    var h = 0;
+    calData.shifts.forEach(function (s) {
+      if (s.work_date === ds && s.employee_id === eid) h += (new Date(s.clock_out) - new Date(s.clock_in)) / 3600000;
+    });
+    return h;
+  }
+  /* 선택 목록: 이 달에 근무나 팁 기록이 있는 직원. 달을 넘겨도 고른 직원은 유지 */
+  function renderCalEmpSelect() {
+    var ids = {};
+    calData.shifts.forEach(function (s) { ids[s.employee_id] = true; });
+    calData.closeouts.forEach(function (c) {
+      if (!c.tips_cents) return;
+      if (c.employee_id) ids[c.employee_id] = true;
+      if (c.employee_id2) ids[c.employee_id2] = true;
+    });
+    if (calEmpId) ids[calEmpId] = true;
+    var list = Object.keys(ids).map(function (eid) { return { id: eid, name: calData.names[eid] || '?' }; })
+      .sort(function (a, b) { return a.name.localeCompare(b.name); });
+    $('calEmp').innerHTML = '<option value="">' + esc(t('calEmpAll')) + '</option>' + list.map(function (r) {
+      return '<option value="' + esc(r.id) + '">' + esc(r.name) + '</option>';
+    }).join('');
+    $('calEmp').value = calEmpId;
+  }
+  /* 고른 직원의 날짜별 팁 목록 (1–15 / 16–말일 소계) */
+  function renderCalEmpTips(el) {
+    var y = calMonth.getFullYear(), m = calMonth.getMonth(), wd = t('wdays');
+    var last = new Date(y, m + 1, 0).getDate(), kitchen = false;
+    function block(from, to) {
+      var sum = 0, n = 0, rows = '';
+      for (var d = from; d <= to; d++) {
+        var dObj = new Date(y, m, d), ds = fmtYMD(dObj), tip = calEmpDayTip(calEmpId, ds);
+        if (tip <= 0) continue;
+        if (calDayTipsOnce(ds).shares[calEmpId]) kitchen = true;
+        var h = calEmpDayHours(calEmpId, ds);
+        sum += tip; n++;
+        rows += '<tr><td>' + (m + 1) + '/' + d + ' (' + wd[dObj.getDay()] + ')</td><td>' + (h > 0 ? h.toFixed(1) + 'h' : '') +
+          '</td><td>$' + dollars(tip) + '</td></tr>';
+      }
+      if (!n) return '';
+      return '<h4 class="cal-semi-title">' + (m + 1) + '/' + from + '–' + (m + 1) + '/' + to + '</h4>' +
+        '<table class="pay cal-emp-days">' + rows +
+        '<tr class="sum"><td>' + esc(t('histTotal')) + '</td><td>' + n + esc(t('calEmpDays')) + '</td><td>$' + dollars(sum) + '</td></tr></table>';
+    }
+    var html = block(1, 15) + block(16, last);
+    el.innerHTML = '<h3>' + esc(calData.names[calEmpId] || '?') + '</h3>' +
+      (html || '<p class="muted">' + esc(t('calEmpNone')) + '</p>') +
+      (kitchen ? '<p class="muted">' + esc(t('calEmpKitchenNote')) + '</p>' : '');
+  }
+
   function renderCalendar() {
+    renderCalEmpSelect();
     var y = calMonth.getFullYear(), m = calMonth.getMonth();
     var firstDow = new Date(y, m, 1).getDay();
     var daysInMonth = new Date(y, m + 1, 0).getDate();
@@ -1979,7 +2040,9 @@
     for (var i = 0; i < firstDow; i++) html += '<div class="cal-cell empty"></div>';
     for (var d = 1; d <= daysInMonth; d++) {
       var ds = fmtYMD(new Date(y, m, d));
-      var st = calDayStats(ds);
+      var st = calEmpId
+        ? { hours: calEmpDayHours(calEmpId, ds), tips: calEmpDayTip(calEmpId, ds), kitchenTips: 0 }
+        : calDayStats(ds);
       var cls = 'cal-cell' + (ds === today ? ' today' : '') + (ds === calSelected ? ' selected' : '');
       html += '<button type="button" class="' + cls + '" data-cal-day="' + ds + '">' +
         '<span class="cal-day">' + d + '</span>' +
@@ -1997,6 +2060,7 @@
   function renderCalSummary() {
     var el = $('calSummary');
     if (!el) return;
+    if (calEmpId) { renderCalEmpTips(el); return; }
     var y = calMonth.getFullYear(), m = calMonth.getMonth();
     var lastDay = new Date(y, m + 1, 0).getDate();
     function aggEmp(from, to) {

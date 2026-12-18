@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Jimoco 직원 관리</title>
-<link rel="stylesheet" href="styles.css?v=53">
+<link rel="stylesheet" href="styles.css?v=54">
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1/dist/umd/supabase.js"></script>
 </head>
 <body>
@@ -198,6 +198,7 @@
       <span id="calMonthLabel" class="hist-period"></span>
       <button type="button" id="calNext" class="hist-nav-btn">▶</button>
     </div>
+    <label class="cal-emp-pick"><span data-i18n="calEmpPick">직원별 팁 보기</span><select id="calEmp"></select></label>
     <div class="cal-wd"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
     <div id="calGrid" class="cal-grid"></div>
     <div id="calDetail"></div>
@@ -775,7 +776,7 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script defer src="config.js?v=53"></script>
-<script defer src="app.js?v=53"></script>
+<script defer src="config.js?v=54"></script>
+<script defer src="app.js?v=54"></script>
 </body>
 </html>

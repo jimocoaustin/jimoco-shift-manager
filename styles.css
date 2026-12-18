@@ -120,6 +120,10 @@ body {
 .cal-cell .cal-t { font-size: 11px; color: #248a3d; font-weight: 600; }
 .cal-cell.today { border-color: var(--blue); border-width: 2px; }
 .cal-cell.selected { background: rgba(0,122,255,.12); }
+.cal-emp-pick { display: block; margin: 0 0 12px; }
+.cal-emp-pick select { width: 100%; min-height: 44px; font-size: 16px; }
+.cal-emp-days td:nth-child(n+2) { text-align: right; font-variant-numeric: tabular-nums; }
+.cal-emp-days .sum td { font-weight: 700; }
 .cal-emp-row { padding: 8px 2px; border-bottom: 1px solid var(--line); }
 .cal-emp-top { display: flex; justify-content: space-between; font-size: 15px; }
 .cal-emp-top .nm { font-weight: 600; }
